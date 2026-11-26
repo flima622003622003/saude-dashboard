@@ -147,6 +147,26 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
+  /* fica preso logo abaixo do header (56px) ao rolar a tela */
+  position: sticky;
+  top: 64px;
+  z-index: 90;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* no celular: botões de data numa linha só, rolando para o lado */
+@media (max-width: 600px) {
+  .date-selector { padding: 10px 12px; gap: 8px; }
+  #date-buttons {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  #date-buttons::-webkit-scrollbar { display: none; }
+  .date-btn { flex-shrink: 0; }
+  #solicitante-info { margin-left: 0 !important; }
 }
 
 .date-selector-label {
