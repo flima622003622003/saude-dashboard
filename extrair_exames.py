@@ -312,6 +312,223 @@ def extract_history(text):
 
     return history, solicitante
 
+# ─── PDFs escaneados (só imagem): OCR com Tesseract ─────────────────────────
+#
+# O laudo evolutivo vem em tabelas: uma linha de cabeçalho com as datas e,
+# abaixo, uma linha por exame. O OCR devolve a posição de cada palavra, então
+# cada valor é ligado à coluna de data que fica acima dele. Assim "--"
+# (exame não feito naquela data) não desalinha nada.
+
+OCR_MARKERS = {
+    'HEMOGLOBINA GLICADA': 'hba1c',
+    'GLICOSE':             'glicose',
+    'GLICEMIA':            'glicose',
+    'ERITROCITOS':         'eritrocitos',
+    'HEMOGLOBINA':         'hemoglobina',
+    'HEMATOCRITO':         'hematocrito',
+    'LEUCOCITOS':          'leucocitos',
+    'PLAQUETAS':           'plaquetas',
+    'TRIGLICERIDEOS':      'triglicerideos',
+    'COLESTEROL TOTAL':    'colesterol_total',
+    'COLESTEROL HDL':      'hdl',
+    'HDL COLESTEROL':      'hdl',
+    'LDL COLESTEROL':      'ldl',
+    'COLESTEROL LDL':      'ldl',
+    'VLDL COLESTEROL':     'vldl',
+    'COLESTEROL VLDL':     'vldl',
+    'COLESTEROL NAO HDL':  'nao_hdl',
+    'AST':                 'ast',
+    'TGO':                 'ast',
+    'ALT':                 'alt',
+    'TGP':                 'alt',
+    'GAMA GLUTAMIL':       'ggt',
+    'GGT':                 'ggt',
+    'CPK':                 'cpk',
+    'CREATININA':          'creatinina',
+    'UREIA':               'ureia',
+    'VITAMINA D':          'vitamina_d',
+    'VITAMINA B12':        'vitamina_b12',
+    'TSH':                 'tsh',
+    'T4 LIVRE':            't4_livre',
+    'T3 LIVRE':            't3_livre',
+    'PSA TOTAL':           'psa_total',
+    'ACIDO URICO':         'acido_urico',
+    'ACIDO FOLICO':        'acido_folico',
+    'FERRITINA':           'ferritina',
+    'FERRO':               'ferro',
+    'POTASSIO':            'potassio',
+    'SODIO':               'sodio',
+}
+
+# Tabelas que não são lidas (ex.: urina tem "Glicose", "Hemoglobina",
+# "Leucócitos" com outro significado).
+OCR_SKIP_SECTIONS = ('URINA',)
+
+DATE_TOKEN_RE = re.compile(r'(\d{2})/(\d{2})/(\d{4})')
+
+
+def _norm(s):
+    """Maiúsculas, sem acento e sem pontuação: 'Colesterol Não-HDL' → 'COLESTEROL NAO HDL'."""
+    import unicodedata
+    s = unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode()
+    return re.sub(r'[^A-Z0-9]+', ' ', s.upper()).strip()
+
+
+def _num_br(tok):
+    """Número no formato brasileiro: '6.830,00' → 6830.0, '219.000' → 219000.0, '13,80' → 13.8."""
+    tok = tok.strip().strip('|').replace(' ', '')
+    if not re.fullmatch(r'\d[\d.,]*\d|\d', tok):
+        return None
+    seps = [m.start() for m in re.finditer(r'[.,]', tok)]
+    if not seps:
+        return float(tok)
+    last = seps[-1]
+    decimais = len(tok) - last - 1
+    inteiro = re.sub(r'[.,]', '', tok[:last])
+    if decimais == 3:   # separador de milhar: '219.000', '6.830'
+        return float(inteiro + tok[last + 1:])
+    return float(f"{inteiro}.{tok[last + 1:]}")
+
+
+# Unidades usadas no exames_data.json (mil/mm³ para leucócitos e plaquetas)
+def _ajusta_unidade(marker, v):
+    if marker == 'leucocitos' and v > 100:
+        return v / 1000
+    if marker == 'plaquetas' and v > 2000:
+        return v / 1000
+    return v
+
+
+_OCR_ENGINE = None
+
+def _ocr_engine():
+    global _OCR_ENGINE
+    if _OCR_ENGINE is None:
+        from rapidocr_onnxruntime import RapidOCR
+        _OCR_ENGINE = RapidOCR()
+    return _OCR_ENGINE
+
+
+def ocr_disponivel():
+    try:
+        _ocr_engine()
+        return True
+    except Exception:
+        return False
+
+
+def _ocr_palavras(page):
+    """Renderiza a página e devolve os trechos de texto com posição: [(texto, x0, y0, x1, y1)]."""
+    import numpy as np
+    pix = page.get_pixmap(dpi=200)
+    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, :3]
+    res, _ = _ocr_engine()(img)
+    words = []
+    for box, txt, conf in res or []:
+        xs = [p[0] for p in box]
+        ys = [p[1] for p in box]
+        words.append((txt.strip(), min(xs), min(ys), max(xs), max(ys)))
+    return words
+
+
+def _inclinacao(words):
+    """Inclinação da foto (dy/dx), medida entre trechos vizinhos na mesma linha."""
+    amostras = []
+    centros = [((w[1] + w[3]) / 2, (w[2] + w[4]) / 2, w[4] - w[2]) for w in words]
+    for xa, ya, ha in centros:
+        vizinhos = [(xb - xa, yb - ya) for xb, yb, _ in centros
+                    if 60 < xb - xa < 250 and abs(yb - ya) < ha * 0.6]
+        if vizinhos:
+            dx, dy = min(vizinhos)
+            amostras.append(dy / dx)
+    if not amostras:
+        return 0.0
+    amostras.sort()
+    return amostras[len(amostras) // 2]
+
+
+def _agrupa_linhas(words):
+    """Agrupa trechos na mesma altura em linhas (corrigindo foto torta), da esquerda p/ direita."""
+    if not words:
+        return []
+    alturas = sorted(w[4] - w[2] for w in words)
+    tol = max(alturas[len(alturas) // 2] * 0.45, 6)
+    k = _inclinacao(words)
+    linhas = []
+    for w in sorted(words, key=lambda w: (w[2] + w[4]) / 2 - k * (w[1] + w[3]) / 2):
+        yc = (w[2] + w[4]) / 2 - k * (w[1] + w[3]) / 2
+        if linhas and abs(linhas[-1]['yc'] - yc) <= tol:
+            linhas[-1]['words'].append(w)
+            n = len(linhas[-1]['words'])
+            linhas[-1]['yc'] += (yc - linhas[-1]['yc']) / n
+        else:
+            linhas.append({'yc': yc, 'words': [w]})
+    return [sorted(l['words'], key=lambda w: w[1]) for l in linhas]
+
+
+def extract_scanned(path):
+    """Lê um laudo escaneado. Retorna (history, solicitante) como extract_history."""
+    import fitz
+    history, solicitante = {}, None
+    doc = fitz.open(str(path))
+    for page in doc:
+        colunas = None        # [(x_centro, date_key)] da tabela atual
+        pular = False
+        titulo_anterior = ''
+        x_inicio_valores = 0
+        for linha in _agrupa_linhas(_ocr_palavras(page)):
+            texto = ' '.join(w[0] for w in linha)
+
+            if 'SOLICITANTE' in texto.upper():
+                nome = re.split(r'SOLICITANTE\s*:?', texto, flags=re.IGNORECASE)[-1]
+                nome = re.sub(r'\s+', ' ', re.sub(r'[^A-Za-zÀ-ú ]', ' ', nome)).strip().upper()
+                # Cada página repete o nome; fica a leitura com mais palavras separadas
+                if nome and (solicitante is None or nome.count(' ') > solicitante.count(' ')):
+                    solicitante = nome
+
+            datas = [(w, DATE_TOKEN_RE.search(w[0])) for w in linha]
+            datas = [(w, m) for w, m in datas if m]
+            if len(datas) >= 2:   # cabeçalho de tabela
+                colunas = [((w[1] + w[3]) / 2, f"{m.group(3)}-{m.group(2)}") for w, m in datas]
+                x_inicio_valores = min(w[1] for w, _ in datas)
+                rotulo = _norm(' '.join(w[0] for w in linha if w[3] < x_inicio_valores))
+                pular = any(s in rotulo or s in titulo_anterior for s in OCR_SKIP_SECTIONS)
+                continue
+            if not re.search(r'\d', texto):
+                titulo_anterior = _norm(texto)   # ex.: "SUMARIO DE URINA" numa linha só
+                if any(s in titulo_anterior for s in OCR_SKIP_SECTIONS):
+                    pular = True
+                continue
+            if not colunas or pular:
+                continue
+
+            margem = (colunas[1][0] - colunas[0][0]) / 2 if len(colunas) > 1 else 100
+            rotulo = _norm(' '.join(w[0] for w in linha if (w[1] + w[3]) / 2 < colunas[0][0] - margem))
+            # Compara sem espaços: o OCR às vezes junta "PSA TOTAL" → "PSATOTAL"
+            rotulo_js = rotulo.replace(' ', '')
+            marker = None
+            for chave in sorted(OCR_MARKERS, key=len, reverse=True):
+                if rotulo_js.startswith(chave.replace(' ', '')):
+                    marker = OCR_MARKERS[chave]
+                    break
+            if not marker:
+                continue
+
+            for w in linha:
+                xc = (w[1] + w[3]) / 2
+                if xc < colunas[0][0] - margem:
+                    continue
+                v = _num_br(w[0])
+                if v is None:
+                    continue
+                xcol, dk = min(colunas, key=lambda c: abs(c[0] - xc))
+                if abs(xcol - xc) > margem:
+                    continue
+                history.setdefault(dk, {}).setdefault(marker, _ajusta_unidade(marker, v))
+    doc.close()
+    return history, solicitante
+
+
 # ─── Parse nome do arquivo → data ────────────────────────────────────────────
 
 def parse_filename_date(filename):
@@ -352,11 +569,19 @@ def main():
         print(f"📄 Lendo {pdf_path.name}", end="")
 
         text = read_pdf(pdf_path)
-        if not text.strip():
-            print(f" → ⚠ Formato não suportado.")
+        datas_medico = None
+        if text.strip():
+            history, solicitante = extract_history(text)
+        elif ocr_disponivel():
+            print(" (escaneado, lendo com OCR)", end="")
+            history, solicitante = extract_scanned(pdf_path)
+            dk = None   # a data vem do conteúdo, não do nome do arquivo
+            if history:
+                file_dates.setdefault(max(history), pdf_path.name)
+                datas_medico = [max(history)]
+        else:
+            print(f" → ⚠ PDF escaneado: instale o Tesseract (OCR) para ler.")
             continue
-
-        history, solicitante = extract_history(text)
 
         # Marca o arquivo de origem para cada data
         if dk and dk not in file_dates:
@@ -370,12 +595,29 @@ def main():
                     all_data[date_k][marker] = val
 
         if solicitante:
-            # Propaga o médico para TODAS as datas extraídas deste PDF
-            for date_k in history.keys():
+            # Propaga o médico para as datas extraídas deste PDF. No escaneado,
+            # só para o exame atual (o histórico veio de outros médicos).
+            for date_k in (datas_medico or history.keys()):
                 if date_k not in solicitantes:
                     solicitantes[date_k] = solicitante
 
         print(f" → {len(history)} datas extraídas: {', '.join(sorted(history.keys()))}")
+
+    # Junta dados transcritos à mão (PDFs escaneados, sem texto)
+    manual_path = Path(__file__).parent / "exames_manual.json"
+    if manual_path.exists():
+        with open(manual_path, encoding='utf-8') as f:
+            manual = json.load(f)
+        for entry in manual:
+            dk = entry["label"]
+            all_data.setdefault(dk, {})
+            # Valores manuais têm prioridade: servem para corrigir erro de OCR
+            all_data[dk].update(entry.get("dados", {}))
+            if entry.get("solicitante") and dk not in solicitantes:
+                solicitantes[dk] = entry["solicitante"]
+            if entry.get("arquivo") and dk not in file_dates:
+                file_dates[dk] = entry["arquivo"]
+        print(f"✍ Dados manuais: {', '.join(e['label'] for e in manual)}")
 
     if not all_data:
         print("Nenhum dado extraído.")

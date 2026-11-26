@@ -42,7 +42,22 @@ https://SEU_USUARIO.github.io/saude-dashboard/
 
 ## 📄 Como adicionar novos exames
 
-### Passo 1 — Nomear o PDF
+### Jeito mais fácil — só enviar o PDF
+
+Envie o PDF (inclusive **foto/escaneado**, ex.: CamScanner) para a pasta `exames/` no GitHub.
+A Action **Processar Exames** lê o laudo, cria o mês do exame e atualiza o `exames_data.json`.
+Em ~2 minutos o novo mês aparece em **"Ver exame de:"**.
+
+- PDF escaneado: lido por OCR (RapidOCR). A data do exame vem do próprio laudo, então o nome do arquivo não importa.
+- Se o OCR ler algum valor errado, corrija em `exames_manual.json` (ele tem prioridade):
+
+```json
+[
+  { "label": "2026-11", "dados": { "hba1c": 6.22 } }
+]
+```
+
+### Passo 1 — Nomear o PDF (PDFs com texto)
 
 Use o formato `mes_ano.pdf`. Exemplos aceitos:
 
@@ -58,7 +73,7 @@ Use o formato `mes_ano.pdf`. Exemplos aceitos:
 
 ```bash
 # Certifique-se de ter Python 3 instalado
-pip install pymupdf --break-system-packages
+pip install pymupdf rapidocr_onnxruntime==1.4.4
 
 # Coloque o PDF na pasta /exames/ e rode:
 python3 extrair_exames.py
@@ -118,5 +133,6 @@ O extrator foi desenvolvido e testado com os laudos do **laboratório Leme/Fleur
 
 - PDFs nativos com camada de texto
 - PDFs exportados como arquivo comprimido (ZIP interno com `.txt` e `.jpeg`)
+- PDFs escaneados/fotografados do **laboratório Cedro** (laudo evolutivo em tabelas), via OCR — a tabela de urina é ignorada
 
 Se seu laboratório usar outro formato, o extrator pode precisar de ajustes. Abra uma issue ou edite as regex em `extrair_exames.py`.
