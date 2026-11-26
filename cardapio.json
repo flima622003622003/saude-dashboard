@@ -1,281 +1,44 @@
 {
   "seg": {
     "cafe": [],
-    "almoco": [
-      {
-        "name": "Brócoli",
-        "group": "acelerador"
-      },
-      {
-        "name": "Cuscuz",
-        "group": "retardador"
-      },
-      {
-        "name": "Milho",
-        "group": "retardador"
-      },
-      {
-        "name": "Soja",
-        "group": "retardador"
-      },
-      {
-        "name": "Quinoa",
-        "group": "retardador"
-      }
-    ],
+    "almoco": [],
     "lanche": [],
     "jantar": []
   },
   "ter": {
-    "cafe": [
-      {
-        "name": "Aveia (1 colher de sopa)",
-        "group": "retardador"
-      },
-      {
-        "name": "Chia e Linhaça (1 colher de sopa de cada)",
-        "group": "acelerador"
-      },
-      {
-        "name": "Ameixa",
-        "group": "moderador"
-      }
-    ],
-    "almoco": [
-      {
-        "name": "Espinafre",
-        "group": "acelerador"
-      },
-      {
-        "name": "Couve-de-folhas",
-        "group": "acelerador"
-      }
-    ],
-    "lanche": [
-      {
-        "name": "Maçã (com casca)",
-        "group": "moderador"
-      }
-    ],
-    "jantar": [
-      {
-        "name": "Berinjela",
-        "group": "acelerador"
-      },
-      {
-        "name": "Cenoura",
-        "group": "acelerador"
-      }
-    ]
+    "cafe": [],
+    "almoco": [],
+    "lanche": [],
+    "jantar": []
   },
   "qua": {
-    "cafe": [
-      {
-        "name": "Aveia (1 colher de sopa)",
-        "group": "retardador"
-      },
-      {
-        "name": "Chia e Linhaça (1 colher de sopa de cada)",
-        "group": "acelerador"
-      },
-      {
-        "name": "Kiwi",
-        "group": "moderador"
-      }
-    ],
-    "almoco": [
-      {
-        "name": "Repolho",
-        "group": "acelerador"
-      },
-      {
-        "name": "Rúcula",
-        "group": "acelerador"
-      }
-    ],
-    "lanche": [
-      {
-        "name": "Pêra (com casca)",
-        "group": "moderador"
-      }
-    ],
-    "jantar": [
-      {
-        "name": "Pepino",
-        "group": "acelerador"
-      },
-      {
-        "name": "Agrião",
-        "group": "acelerador"
-      }
-    ]
+    "cafe": [],
+    "almoco": [],
+    "lanche": [],
+    "jantar": []
   },
   "qui": {
-    "cafe": [
-      {
-        "name": "Aveia (1 colher de sopa)",
-        "group": "retardador"
-      },
-      {
-        "name": "Chia e Linhaça (1 colher de sopa de cada)",
-        "group": "acelerador"
-      },
-      {
-        "name": "Maçã (com casca)",
-        "group": "moderador"
-      }
-    ],
-    "almoco": [
-      {
-        "name": "Tomates",
-        "group": "acelerador"
-      },
-      {
-        "name": "Abobrinha",
-        "group": "acelerador"
-      }
-    ],
-    "lanche": [
-      {
-        "name": "Mamão",
-        "group": "moderador"
-      }
-    ],
-    "jantar": [
-      {
-        "name": "Alface",
-        "group": "acelerador"
-      },
-      {
-        "name": "Brócoli",
-        "group": "acelerador"
-      }
-    ]
+    "cafe": [],
+    "almoco": [],
+    "lanche": [],
+    "jantar": []
   },
   "sex": {
-    "cafe": [
-      {
-        "name": "Aveia (1 colher de sopa)",
-        "group": "retardador"
-      },
-      {
-        "name": "Chia e Linhaça (1 colher de sopa de cada)",
-        "group": "acelerador"
-      },
-      {
-        "name": "Pêra (com casca)",
-        "group": "moderador"
-      }
-    ],
-    "almoco": [
-      {
-        "name": "Berinjela",
-        "group": "acelerador"
-      },
-      {
-        "name": "Cenoura",
-        "group": "acelerador"
-      }
-    ],
-    "lanche": [
-      {
-        "name": "Ameixa",
-        "group": "moderador"
-      }
-    ],
-    "jantar": [
-      {
-        "name": "Espinafre",
-        "group": "acelerador"
-      },
-      {
-        "name": "Couve-de-folhas",
-        "group": "acelerador"
-      }
-    ]
+    "cafe": [],
+    "almoco": [],
+    "lanche": [],
+    "jantar": []
   },
   "sab": {
-    "cafe": [
-      {
-        "name": "Aveia (1 colher de sopa)",
-        "group": "retardador"
-      },
-      {
-        "name": "Chia e Linhaça (1 colher de sopa de cada)",
-        "group": "acelerador"
-      },
-      {
-        "name": "Mamão",
-        "group": "moderador"
-      }
-    ],
-    "almoco": [
-      {
-        "name": "Pepino",
-        "group": "acelerador"
-      },
-      {
-        "name": "Agrião",
-        "group": "acelerador"
-      }
-    ],
-    "lanche": [
-      {
-        "name": "Kiwi",
-        "group": "moderador"
-      }
-    ],
-    "jantar": [
-      {
-        "name": "Repolho",
-        "group": "acelerador"
-      },
-      {
-        "name": "Rúcula",
-        "group": "acelerador"
-      }
-    ]
+    "cafe": [],
+    "almoco": [],
+    "lanche": [],
+    "jantar": []
   },
   "dom": {
-    "cafe": [
-      {
-        "name": "Aveia (1 colher de sopa)",
-        "group": "retardador"
-      },
-      {
-        "name": "Chia e Linhaça (1 colher de sopa de cada)",
-        "group": "acelerador"
-      },
-      {
-        "name": "Ameixa",
-        "group": "moderador"
-      }
-    ],
-    "almoco": [
-      {
-        "name": "Alface",
-        "group": "acelerador"
-      },
-      {
-        "name": "Brócoli",
-        "group": "acelerador"
-      }
-    ],
-    "lanche": [
-      {
-        "name": "Maçã (com casca)",
-        "group": "moderador"
-      }
-    ],
-    "jantar": [
-      {
-        "name": "Tomates",
-        "group": "acelerador"
-      },
-      {
-        "name": "Abobrinha",
-        "group": "acelerador"
-      }
-    ]
+    "cafe": [],
+    "almoco": [],
+    "lanche": [],
+    "jantar": []
   }
 }
